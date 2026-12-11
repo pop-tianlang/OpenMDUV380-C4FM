@@ -2,7 +2,7 @@
 
 基于 OpenGD77 R20260131 的社区衍生固件，仅适用于 **TYT MD-UV380 标准 5 W 版**。支持 Yaesu System Fusion **DN（V/D Mode 2）** 语音，并保留 DMR/FM。此包不是 10 W Plus、MD-380、DM-1701 或 RC1-ZH 的固件，也不包含 VW、WIRES-X 或数据业务。
 
-**当前发布包：** `OpenMDUV380-C4FM-DN-v8-RC1-RX1.zip`，设备版本标识 `dn8-rx1`。固件 ZIP 作为 GitHub Release 附件单独发布；GitHub 自动生成的源码 ZIP **不是** CPS 刷机包。
+**当前发布包：** [`OpenMDUV380-C4FM-DN-v8-RC1-RX1.zip`](https://github.com/pop-tianlang/OpenMDUV380-C4FM/releases/download/v8-RC1-RX1/OpenMDUV380-C4FM-DN-v8-RC1-RX1.zip)，设备版本标识 `dn8-rx1`。固件 ZIP 作为 [v8-RC1-RX1 Release](https://github.com/pop-tianlang/OpenMDUV380-C4FM/releases/tag/v8-RC1-RX1) 附件单独发布；GitHub 自动生成的源码 ZIP **不是** CPS 刷机包。
 
 - [发布说明、校验值与实机复测](docs/RELEASE-RX1.md)
 - [从源码构建、打包和离线测试](docs/BUILD.md)
