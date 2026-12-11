@@ -1,0 +1,67 @@
+diff --git a/MDUV380_firmware/application/source/functions/ysfTxBench.c b/MDUV380_firmware/application/source/functions/ysfTxBench.c
+--- a/MDUV380_firmware/application/source/functions/ysfTxBench.c
++++ b/MDUV380_firmware/application/source/functions/ysfTxBench.c
+@@ -118,22 +118,29 @@
+ 	if (tx.saved)
+ 	{
+ 		ok = hrcWrite(SLOT_CTL, 0U);
++		/* SYS 22[7:4] are start/stop commands, not readable enable bits.
++		 * Stop the TX encoder before releasing the slot clock (C6000 sec. 5.4). */
++		ok = hrcWrite(0x22U, 0x40U | (tx.savedRegs[4] & 0x0fU)) && ok;
+ 		ok = hrcWrite(OWN_CLOCK, 0x03U) && ok;
+ 		ok = I2SC4fmMicStop() && ok;
+ 		dacOut(1, 0);
+-		/* radioSetFrequency(RX) reloads the channel's stored power. Borrow its
+-		 * RX hardware setup without changing the active (possibly temporary) level. */
+-		const uint8_t activeLevel = currentRadioDevice->txPowerLevel;
+-		trxActivateRx(false); /* restore RX rails, IF, timers and trim */
+-		currentRadioDevice->txPowerLevel = activeLevel;
+ 		ok = AT1846sEndFlatRx() && ok;
+ 		ok = radioWriteReg2byte(0x30U, 0x60U, 0x06U) && ok;
+-		for (unsigned i = 0; i < sizeof(tuneRegs); ++i)
++		/* Never replay a sampled TX/RX enable. The stock path below selects RX. */
++		for (unsigned i = 0; i + 1U < sizeof(tuneRegs); ++i)
+ 			ok = radioWriteReg2byte(tuneRegs[i], tx.savedTune[i][0], tx.savedTune[i][1]) && ok;
+ 		HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, tx.savedPaSelect);
+ 		for (unsigned i = 0; i < sizeof(regs); ++i)
+-			if (regs[i] != OWN_CLOCK) ok = hrcWrite(regs[i], tx.savedRegs[i]) && ok;
+-		ok = hrcWrite(OWN_CLOCK, tx.savedRegs[7]) && ok;
++			if (regs[i] != OWN_CLOCK && regs[i] != 0x22U) ok = hrcWrite(regs[i], tx.savedRegs[i]) && ok;
++		/* Restore passive RX if it was enabled, never a stale TX enable. */
++		ok = hrcWrite(OWN_CLOCK, tx.savedRegs[7] & 0x7fU) && ok;
++		/* Reapply the effective RX band/PLL/IF, FM input and reference trim
++		 * AFTER restoring shared state. No stale snapshot overrides them. */
++		const uint8_t activeLevel = currentRadioDevice->txPowerLevel;
++		trxActivateRx(false);
++		currentRadioDevice->txPowerLevel = activeLevel;
++		/* trxActivateRx() cannot report a failed AT write. C4FM is narrow RX. */
++		ok = radioWriteReg2byte(0x30U, 0x60U, 0x26U) && ok;
+ 		ok = hrcWrite(0x83U, 0xffU) && ok;
+ 	}
+ 	irqsOff();
+diff --git a/tests/c4fm/build_target.py b/tests/c4fm/build_target.py
+--- a/tests/c4fm/build_target.py
++++ b/tests/c4fm/build_target.py
+@@ -73,7 +73,7 @@
+         raise SystemExit('unexpected codec placeholder location in source manifest')
+     files = [placeholder if p.name == 'codec_bin.S' else p for p in files]
+ 
+-    revision = ('base077' if args.baseline else 'dn8-rc1' if normal
++    revision = ('base077' if args.baseline else 'dn8-rx1' if normal
+                 else 'c4fm-t2' if args.bench_tx
+                 else 'c4fm-r1' if args.multimode else 'c4fm-a4' if args.audio else 'c4fm-lb')
+     def compile_file(entry):
+diff --git a/tests/c4fm/package_rx_audio.py b/tests/c4fm/package_rx_audio.py
+--- a/tests/c4fm/package_rx_audio.py
++++ b/tests/c4fm/package_rx_audio.py
+@@ -35,8 +35,8 @@
+                       b'Standard MD-UV380 only. FM / DMR / System Fusion DN RX and TX. Not 10W Plus.'),
+     'channel-tx-v7-fix3': ('c4fm-channel-tx-v7-fix3', 'OpenMDUV380-C4FM-CHANNEL-TX-v7-FIX3', b'c4fm-t7f3',
+                            b'Standard MD-UV380 only. FM / DMR / System Fusion DN RX and TX. Not 10W Plus.'),
+-    'dn8rc1': ('dn8rc1', 'OpenMDUV380-C4FM-DN-v8-RC1', b'dn8-rc1',
+-               b'Candidate, not RF qualified. Standard 5 W MD-UV380 only. FM / DMR / System Fusion DN.'),
++    'dn8rc1': ('dn8rc1', 'OpenMDUV380-C4FM-DN-v8-RC1', b'dn8-rx1',
++               b'RX1 post-PTT receive candidate; not RF qualified. Standard 5 W MD-UV380 only. FM / DMR / System Fusion DN.'),
+ }
+ APP = 0x0800C000
+ END = 0x08100000

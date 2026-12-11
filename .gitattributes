@@ -1,0 +1,2 @@
+# Keep the upstream mixture of LF/CRLF exactly for source and patch comparisons.
+* -text
